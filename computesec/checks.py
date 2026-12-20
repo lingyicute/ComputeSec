@@ -920,7 +920,7 @@ class SysctlReport:
 def _sysctl_paths(key):
     path = "/proc/sys/" + key.replace(".", "/")
     if "*" in key:
-        return sorted(glob.glob(path))
+        return sorted(glob.glob(path, include_hidden=True))
     return [path] if os.path.exists(path) else []
 
 

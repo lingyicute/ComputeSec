@@ -71,3 +71,18 @@ def test_unrelated_denied_key_does_not_keep_filled_item_unknown(monkeypatch):
     ])
     monkeypatch.setattr(checks, "_sysctl_from_proc", lambda _key: ({ALL: "0", ETH: None}, {ETH, WLAN}))
     assert checks.get_sysctl_report().all_items[0].status == "ok"
+
+
+def test_wildcard_includes_dot_prefixed_interfaces(tmp_path, monkeypatch):
+    for name in ('eth0', '.vpn0'):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / 'accept_redirects').touch()
+    glob = checks.glob.glob
+
+    def local_glob(pattern, **kwargs):
+        return glob(str(tmp_path / pattern.removeprefix('/proc/sys/net/ipv4/conf/')), **kwargs)
+
+    monkeypatch.setattr(checks.glob, 'glob', local_glob)
+    assert checks._sysctl_paths(KEY) == [
+        str(tmp_path / name / 'accept_redirects') for name in ('.vpn0', 'eth0')
+    ]

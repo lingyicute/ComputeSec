@@ -1795,3 +1795,28 @@ def test_sysctl_validates_snapshot_once_per_report(monkeypatch):
     hd.set("sysctl", {"values": {"kernel.sysrq": None}})
     assert not checks.get_sysctl_report().user_supplied
     assert calls == 2
+
+
+@pytest.mark.parametrize("snapshot", [True, False])
+def test_flatpak_skips_only_discarded_proc_reads(monkeypatch, snapshot):
+    net = "net.ipv4.conf.*.accept_redirects"
+    root = "vm.mmap_rnd_bits"
+    hd = hostdata.HostData()
+    if snapshot:
+        hd.set("sysctl", {"values": {net.replace("*", "eth0"): "0"}})
+    monkeypatch.setattr(hostdata, "CURRENT", hd)
+    monkeypatch.setattr(checks, "IN_FLATPAK", True)
+    monkeypatch.setattr(checks, "_flatpak_shares_network", lambda: False)
+    monkeypatch.setattr(checks.data, "SYSCTL_GROUPS", [("test", [
+        dict(key=net, value="0", desc=""), dict(key=root, value="32", desc=""),
+    ])])
+    reads = []
+
+    def read_proc(key):
+        reads.append(key)
+        return {key: None}, {key}
+
+    monkeypatch.setattr(checks, "_sysctl_from_proc", read_proc)
+    items = checks.get_sysctl_report().all_items
+    assert reads == [root]
+    assert [item.status for item in items] == ["ok" if snapshot else "unverified", "unknown"]

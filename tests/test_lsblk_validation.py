@@ -72,3 +72,29 @@ def test_valid_empty_and_null_children_are_allowed():
         parsed, error = hostdata.parse_lsblk(json.dumps(payload))
         assert parsed == payload
         assert not error
+
+
+@pytest.mark.parametrize("prefix", ["", "{prompt} "])
+def test_deep_clipboard_json_returns_parser_error(monkeypatch, prefix):
+    def too_deep(self, text, idx=0):
+        if text.startswith('{"blockdevices"', idx):
+            raise RecursionError
+        raise ValueError
+
+    monkeypatch.setattr(json.JSONDecoder, "raw_decode", too_deep)
+    parsed, error = hostdata.parse_lsblk(prefix + json.dumps(VALID))
+    assert parsed is None and error
+
+
+def test_deep_live_json_falls_back_to_snapshot(monkeypatch):
+    def too_deep(text):
+        raise RecursionError
+
+    monkeypatch.setattr(checks, "IN_FLATPAK", False)
+    monkeypatch.setattr(hostdata, "CURRENT", hostdata.HostData({
+        "steps": {"lsblk": {"data": VALID}},
+    }))
+    monkeypatch.setattr(checks, "run", lambda *_: (0, "{}"))
+    monkeypatch.setattr(json, "loads", too_deep)
+    found, source = checks._ntfs_partitions()
+    assert found and source == "lsblk（用户提供）"

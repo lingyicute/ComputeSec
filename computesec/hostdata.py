@@ -113,6 +113,8 @@ def parse_lsblk(text):
     try:
         j = json.loads(text[start:end + 1], parse_constant=_reject_json_constant,
                        parse_float=_parse_finite_float)
+    except RecursionError as e:
+        last_err = e
     except ValueError as e:
         last_err = e
         # 终端提示符中若恰巧含有 { 或 }，从每个 { 起尝试解码首个完整 JSON 对象
@@ -127,6 +129,9 @@ def parse_lsblk(text):
                     # 提示符或先前命令可能也包含 JSON；跳过非 lsblk 对象继续找。
                     if _lsblk_data_ok(cand):
                         break
+            except RecursionError as e:
+                last_err = e
+                break
             except ValueError:
                 pass
             pos = text.find("{", pos + 1)

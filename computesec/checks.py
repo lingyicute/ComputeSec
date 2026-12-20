@@ -1555,7 +1555,7 @@ def _ntfs_partitions():
             if hostdata._lsblk_data_ok(payload):
                 found = _ntfs_from_lsblk_json(payload)
                 source = "lsblk"
-        except ValueError:
+        except (ValueError, RecursionError):
             pass
     if not source and supplied:
         # 原生环境里 lsblk 也不可用（极简容器、util-linux 被裁掉）时才退回快照。

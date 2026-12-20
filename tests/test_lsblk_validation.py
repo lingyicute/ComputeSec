@@ -111,3 +111,28 @@ def test_clipboard_ignores_disk_tree_nested_in_other_output():
     text = json.dumps({'previous': VALID}) + '\n{user} $'
     parsed, error = hostdata.parse_lsblk(text)
     assert parsed is None and error
+
+
+@pytest.mark.parametrize("sandbox,rc,expected", [
+    (True, 0, ["snapshot"]),
+    (False, 0, ["live"]),
+    (False, 1, ["snapshot"]),
+])
+def test_disk_check_validates_only_selected_tree_once(monkeypatch, sandbox, rc, expected):
+    snapshot = {"blockdevices": [{"name": "sda", "fstype": "ext4"}]}
+    hd = hostdata.HostData({"steps": {"lsblk": {"data": snapshot}}})
+    monkeypatch.setattr(hostdata, "CURRENT", hd)
+    monkeypatch.setattr(checks, "IN_FLATPAK", sandbox)
+    monkeypatch.setattr(checks, "run", lambda *_: (rc, json.dumps(snapshot)))
+    monkeypatch.setattr(checks, "_windows_installed", lambda: [])
+    calls = []
+    validate = hostdata._lsblk_data_ok
+
+    def record(tree):
+        calls.append("snapshot" if tree is snapshot else "live")
+        return validate(tree)
+
+    monkeypatch.setattr(hostdata, "_lsblk_data_ok", record)
+    monkeypatch.setitem(hostdata._STEP_DATA_OK, "lsblk", record)
+    assert checks.check_ntfs().status == "good"
+    assert calls == expected

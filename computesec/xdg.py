@@ -69,7 +69,7 @@ def atomic_write_json(path, payload):
             json.dump(payload, stream, allow_nan=False)
         os.replace(tmp, path)
         tmp = None      # 已被替换成正式文件，不再有临时文件需要清理
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, RecursionError):
         pass
     finally:
         if tmp is not None:

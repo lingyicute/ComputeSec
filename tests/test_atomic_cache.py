@@ -85,3 +85,14 @@ def test_excessive_cache_nesting_is_a_cache_miss(writer, monkeypatch):
         assert hostdata.HostData.load().payload == {}
     else:
         assert kernelver.load_cache(path) is None
+
+
+def test_encoder_recursion_preserves_old_cache_and_cleans_temp(tmp_path):
+    path = tmp_path / hostdata.CACHE_NAME
+    path.write_text('{}')
+    payload = []
+    for _ in range(2000):
+        payload = [payload]
+    xdg.atomic_write_json(path, payload)
+    assert path.read_text() == '{}'
+    assert list(tmp_path.iterdir()) == [path]

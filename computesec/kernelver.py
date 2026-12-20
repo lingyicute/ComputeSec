@@ -382,7 +382,7 @@ def load_cache(path=None, now=None):
     try:
         with open(path, encoding="utf-8") as f:
             st = KernelSupport.from_dict(json.load(f))
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, RecursionError):
         return None
     if st is None or not st.have_upstream:
         return None

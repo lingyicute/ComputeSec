@@ -397,7 +397,7 @@ class HostData:
             with open(path) as f:
                 payload = json.load(f, parse_constant=_reject_json_constant,
                                     parse_float=_parse_finite_float)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return cls()
         return cls(payload if _payload_ok(payload) else None)
 

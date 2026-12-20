@@ -157,10 +157,12 @@ def test_mounts_parser_preserves_unicode_spaces_and_decodes_utf8_octal_bytes(mon
     monkeypatch.setattr(checks.hostdata, "CURRENT", hostdata.HostData())
     monkeypatch.setattr(checks, "run", lambda *_: (None, ""))
     monkeypatch.setattr(checks.glob, "glob", lambda _: [])
-    mounts = "/dev/sda2 /run/media/u/新加卷\u3000D ntfs3 rw,relatime 0 0\n"
+    mounts = ("/dev/sda2 /run/media/u/新加卷\u3000D ntfs3 rw,relatime 0 0\n"
+              "/dev/sdb1 /mnt/A\u2028B\u0085C ntfs rw 0 0\n")
     monkeypatch.setattr(checks, "read", lambda p, d="": mounts if p == "/proc/mounts" else d)
     found, _ = checks._ntfs_partitions()
-    assert len(found) == 1 and "新加卷　D" in found[0]
+    assert len(found) == 2 and "新加卷　D" in found[0]
+    assert "/mnt/A\u2028B\u0085C" in found[1]
 
 
 def test_cli_default_launcher_supports_python_dash_m_invocation(monkeypatch, tmp_path):

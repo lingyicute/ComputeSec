@@ -258,7 +258,7 @@ class KernelSupport:
         """从缓存还原。只接受结构完全正确的字典，其余一律当作没有缓存。"""
         if not isinstance(d, dict):
             return None
-        for key in ("release", "mainline", "stable", "error"):
+        for key in ("release", "mainline", "stable", "error", "tier"):
             if not isinstance(d.get(key, ""), str):
                 return None
         for key in ("mainline", "stable"):

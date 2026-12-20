@@ -92,3 +92,8 @@ def test_age_text_handles_huge_integer_timestamps():
 def test_default_fetcher_rejects_overflowing_timeout():
     with pytest.raises(ValueError):
         kv._default_fetcher(kv.RELEASES_URL, 10 ** 400)
+
+
+@pytest.mark.parametrize("tier", [[], {}])
+def test_from_dict_rejects_non_string_tier(tier):
+    assert kv.KernelSupport.from_dict({"mainline": "7.3", "tier": tier}) is None

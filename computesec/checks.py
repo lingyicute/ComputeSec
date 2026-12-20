@@ -1036,6 +1036,23 @@ def _sysctl_effective_values(key, actual):
     return effective
 
 
+def _snapshot_fields(values):
+    """按末段缩小通配规则的候选集，具体键仍交给原匹配器判断。"""
+    fields = {}
+    for _, entries in data.SYSCTL_GROUPS:
+        for entry in entries:
+            key = entry["key"]
+            field = key.rpartition(".")[2]
+            if "*" in key and "*" not in field:
+                fields[field] = {}
+    if fields:
+        for name, value in values.items():
+            bucket = fields.get(name.rpartition(".")[2].removesuffix("\n"))
+            if bucket is not None:
+                bucket[name] = value
+    return fields
+
+
 def _sysctl_from_snapshot(values, key, skip_ifaces):
     supplied = hostdata.lookup_sysctl_values(values, key)
     if skip_ifaces:
@@ -1046,6 +1063,8 @@ def _sysctl_from_snapshot(values, key, skip_ifaces):
 def get_sysctl_report() -> SysctlReport:
     hd = hostdata.CURRENT
     user_values = hd.sysctl_values
+    # 沙箱内每条规则都查快照，原生环境只在实时读取失败时按需查找。
+    fields = _snapshot_fields(user_values) if IN_FLATPAK and user_values else {}
     # net.* 是按网络命名空间复制的 sysctl。Flatpak 默认不共享宿主网络（manifest 未声明
     # --share=network 时，应用跑在私有 netns 里），此时 /proc/sys/net 读到的是**沙箱
     # 自己的**默认值而不是宿主机的加固状态——新 netns 的 rp_filter=0、
@@ -1061,7 +1080,10 @@ def get_sysctl_report() -> SysctlReport:
             source = "proc"
             snapshot_gap = ""
             net_isolated = sandbox_netns and key.startswith("net.")
-            supplied = _sysctl_from_snapshot(user_values, key, skip_ifaces) if IN_FLATPAK else {}
+            supplied = {}
+            if IN_FLATPAK:
+                candidates = fields.get(key.rpartition(".")[2], user_values) if "*" in key else user_values
+                supplied = _sysctl_from_snapshot(candidates, key, skip_ifaces)
             # 快照已覆盖或隔离网络无快照时，沙箱读数必定丢弃。快照缺项仍需检查权限。
             if supplied or (net_isolated and not user_values):
                 actual, denied_keys, unreadable = {}, set(), False

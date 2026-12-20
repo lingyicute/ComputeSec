@@ -1820,3 +1820,25 @@ def test_flatpak_skips_only_discarded_proc_reads(monkeypatch, snapshot):
     items = checks.get_sysctl_report().all_items
     assert reads == [root]
     assert [item.status for item in items] == ["ok" if snapshot else "unverified", "unknown"]
+
+
+def test_flatpak_groups_snapshot_wildcards_in_one_pass(monkeypatch):
+    class Values(dict):
+        scans = 0
+
+        def items(self):
+            self.scans += 1
+            return super().items()
+
+    keys = [f"net.ipv{v}.conf.*.accept_redirects" for v in (4, 6)]
+    values = Values({keys[0].replace("*", "eth0/10"): "0", keys[1].replace("*", "lo"): "1",
+                     keys[0].replace("*", "a.b"): "1", keys[1].replace("*", ""): "0"})
+    hd = hostdata.HostData()
+    hd.set("sysctl", {"values": values})
+    monkeypatch.setattr(hostdata, "CURRENT", hd)
+    monkeypatch.setattr(checks, "IN_FLATPAK", True)
+    monkeypatch.setattr(checks, "_flatpak_shares_network", lambda: True)
+    monkeypatch.setattr(data, "SYSCTL_GROUPS", [("test", [dict(key=k, value="0", desc="") for k in keys])])
+    items = checks.get_sysctl_report().all_items
+    assert [item.actual for item in items] == [hostdata.lookup_sysctl_values(dict(values), k) for k in keys]
+    assert values.scans == 2  # 结构校验一次，匹配通配规则一次。

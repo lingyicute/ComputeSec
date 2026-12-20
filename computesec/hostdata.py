@@ -387,7 +387,13 @@ class HostData:
         """向导只通过 set 整步替换数据、mark_done 更新元信息，未改动的步骤只读共享。"""
         payload = self.payload.copy()
         if isinstance(payload.get("steps"), dict):
-            payload["steps"] = payload["steps"].copy()
+            steps = payload["steps"] = payload["steps"].copy()
+            # 旧快照用 collected_at 代替步骤时间；set 和 mark_done 都会刷新它。
+            fallback = self.collected_at
+            if fallback:
+                for key, entry in steps.items():
+                    if isinstance(entry, dict) and "data" in entry and not entry.get("at"):
+                        steps[key] = {**entry, "at": fallback}
         return HostData(payload)
 
     def set(self, key, data):

@@ -560,3 +560,21 @@ def test_wizard_replaces_steps_without_modifying_current_report(monkeypatch):
     assert current.sysctl_values == {"kernel.sysrq": "0"}
     assert draft.sysctl_values == {"kernel.sysrq": "1"}
     assert draft.lsblk is current.lsblk
+
+
+@pytest.mark.parametrize("timestamp", [{}, {"at": 0}])
+@pytest.mark.parametrize("update_disk", [False, True])
+def test_wizard_preserves_legacy_step_age(monkeypatch, timestamp, update_disk):
+    monkeypatch.setattr(hostdata.time, "time", lambda: 8200)
+    entry = {"data": {"values": {"kernel.sysrq": "0"}}, **timestamp}
+    current = hostdata.HostData({"collected_at": 1000, "steps": {"sysctl": entry}})
+    draft = current.copy_for_wizard()
+    if update_disk:
+        draft.set("lsblk", {"blockdevices": []})
+    draft.mark_done()
+    draft.save()
+    saved = hostdata.HostData.load()
+    assert saved.collected_at == 8200
+    assert saved.step_age_text("sysctl") == "2 小时前"
+    assert entry.get("at") == timestamp.get("at")
+    assert draft.sysctl_values is current.sysctl_values

@@ -1763,3 +1763,14 @@ def test_cmdline_slab_merge_overrides_earlier_nomerge(monkeypatch, cmdline, want
     monkeypatch.setattr(checks, "read", lambda p, d="": cmdline if p == "/proc/cmdline" else d)
     item = next(i for i in checks.get_cmdline_report().items if i.key == "slab_nomerge")
     assert item.status == want
+
+
+def test_oversized_sysctl_integer_does_not_abort_report(monkeypatch):
+    monkeypatch.setattr(checks, "IN_FLATPAK", False)
+    monkeypatch.setattr(checks.data, "SYSCTL_GROUPS", [("test", [
+        dict(key="vm.mmap_rnd_bits", value="32", cmp="ge", desc=""),
+        dict(key="kernel.sysrq", value="0", desc=""),
+    ])])
+    values = {"vm.mmap_rnd_bits": "9" * 5000, "kernel.sysrq": "0"}
+    monkeypatch.setattr(checks, "_sysctl_from_proc", lambda key: ({key: values[key]}, set()))
+    assert [item.status for item in checks.get_sysctl_report().all_items] == ["missing", "ok"]

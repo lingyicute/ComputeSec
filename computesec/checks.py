@@ -941,7 +941,12 @@ def _parse_ascii_int(v):
     if not isinstance(v, str):
         return None
     s = v.strip()
-    return int(s) if _ASCII_INT_RE.fullmatch(s) else None
+    if not _ASCII_INT_RE.fullmatch(s):
+        return None
+    try:
+        return int(s)
+    except ValueError:  # 快照中的数字超过 Python 的十进制转换上限。
+        return None
 
 
 def _sysctl_norm(v):

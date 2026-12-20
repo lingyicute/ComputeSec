@@ -98,3 +98,16 @@ def test_deep_live_json_falls_back_to_snapshot(monkeypatch):
     monkeypatch.setattr(json, "loads", too_deep)
     found, source = checks._ntfs_partitions()
     assert found and source == "lsblk（用户提供）"
+
+
+@pytest.mark.parametrize('first,last', [(VALID, {'blockdevices': []}), ({'blockdevices': []}, VALID)])
+def test_clipboard_uses_last_complete_lsblk_output(first, last):
+    text = '\n'.join(['{user} $ lsblk -J', json.dumps(first), '$ lsblk -J',
+                      json.dumps(last), '{"prompt": 1}'])
+    assert hostdata.parse_lsblk(text) == (last, '')
+
+
+def test_clipboard_ignores_disk_tree_nested_in_other_output():
+    text = json.dumps({'previous': VALID}) + '\n{user} $'
+    parsed, error = hostdata.parse_lsblk(text)
+    assert parsed is None and error

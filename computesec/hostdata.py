@@ -120,36 +120,31 @@ def parse_lsblk(text):
     end = text.rfind("}")
     if start < 0 or end <= start:
         return None, "剪贴板里没有找到 JSON 内容。请确认复制的是 lsblk -J 命令的完整输出。"
+    decoder = json.JSONDecoder(parse_constant=_reject_json_constant,
+                               parse_float=_parse_finite_float)
+    # 终端里可能有多次执行的输出，取最后一份有效结果。跳过已解码对象的
+    # 整个范围，避免把其它命令输出中的嵌套字段当作独立的 lsblk 结果。
     j = None
+    saw_object = False
     last_err = None
-    try:
-        j = json.loads(text[start:end + 1], parse_constant=_reject_json_constant,
-                       parse_float=_parse_finite_float)
-    except RecursionError as e:
-        last_err = e
-    except ValueError as e:
-        last_err = e
-        # 终端提示符中若恰巧含有 { 或 }，从每个 { 起尝试解码首个完整 JSON 对象
-        decoder = json.JSONDecoder(parse_constant=_reject_json_constant,
-                                   parse_float=_parse_finite_float)
-        pos = start
-        while pos >= 0:
-            try:
-                cand, _ = decoder.raw_decode(text, pos)
-                if isinstance(cand, dict):
-                    j = cand
-                    # 提示符或先前命令可能也包含 JSON；跳过非 lsblk 对象继续找。
-                    if _lsblk_data_ok(cand):
-                        break
-            except RecursionError as e:
-                last_err = e
-                break
-            except ValueError:
-                pass
-            pos = text.find("{", pos + 1)
-    if j is None:
+    pos = start
+    while 0 <= pos < end:
+        try:
+            candidate, next_pos = decoder.raw_decode(text, pos)
+        except RecursionError as e:
+            last_err = e
+            break
+        except ValueError as e:
+            last_err = e
+            next_pos = pos + 1  # 提示符也可能含有左花括号。
+        else:
+            saw_object = True
+            if _lsblk_data_ok(candidate):
+                j = candidate
+        pos = text.find("{", next_pos)
+    if not saw_object:
         return None, f"JSON 解析失败：{last_err}。请重新复制完整输出（不要漏掉开头的 {{ 或结尾的 }}）。"
-    if not _lsblk_data_ok(j):
+    if j is None:
         return None, ("JSON 中的 blockdevices 列表或设备字段无效。"
                       "请执行向导给出的完整命令，确保每个设备包含 NAME 与 FSTYPE。")
     return j, ""

@@ -1069,7 +1069,9 @@ def get_sysctl_report() -> SysctlReport:
             # 用户提供的 sysctl -a（以 root 执行、在宿主机上执行）能补上权限不足的
             # 条目，也能补上被 Flatpak 沙箱屏蔽或隔离的条目。但它在本机的地位取决于
             # 环境，两种环境必须分开处理。
-            supplied = hd.sysctl_lookup(key) if user_values else {}
+            # 原生读数完整时无需扫描快照；其余规则共用本轮已校验的字典。
+            need_snapshot = IN_FLATPAK or not actual or unreadable
+            supplied = hostdata.lookup_sysctl_values(user_values, key) if need_snapshot else {}
             if skip_ifaces and supplied:
                 supplied = {k: v for k, v in supplied.items()
                             if k.split(".")[-2] not in skip_ifaces}

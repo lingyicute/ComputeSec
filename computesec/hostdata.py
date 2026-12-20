@@ -89,6 +89,18 @@ def parse_sysctl(text):
     return {"values": values, "meta": meta}, ""
 
 
+def lookup_sysctl_values(values, key):
+    """在已校验的快照中匹配一条规则。"""
+    if not values:
+        return {}
+    if "*" in key:
+        # 仅匹配单个非空键段（与 /proc/sys/* 不跨目录一致），避免匹配空段或多层子键。
+        pat = re.compile("^" + r"\.".join(
+            r"[^.]+" if part == "*" else re.escape(part) for part in key.split(".")
+        ) + "$")
+        return {k: v for k, v in values.items() if pat.match(k)}
+    return {key: values[key]} if key in values else {}
+
 def _reject_json_constant(token):
     raise ValueError(f"不允许非标准 JSON 常量：{token}")
 
@@ -368,16 +380,7 @@ class HostData:
 
     def sysctl_lookup(self, key):
         """按 sysctl 键（可含 * 通配符）查找。返回 {具体键: 值}。"""
-        values = self.sysctl_values
-        if not values:
-            return {}
-        if "*" in key:
-            # 仅匹配单个非空键段（与 /proc/sys/* 不跨目录一致），避免匹配空段或多层子键。
-            pat = re.compile("^" + r"\.".join(
-                r"[^.]+" if part == "*" else re.escape(part) for part in key.split(".")
-            ) + "$")
-            return {k: v for k, v in values.items() if pat.match(k)}
-        return {key: values[key]} if key in values else {}
+        return lookup_sysctl_values(self.sysctl_values, key)
 
     # -- 修改 ------------------------------------------------------------
     def set(self, key, data):

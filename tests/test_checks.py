@@ -1774,3 +1774,24 @@ def test_oversized_sysctl_integer_does_not_abort_report(monkeypatch):
     values = {"vm.mmap_rnd_bits": "9" * 5000, "kernel.sysrq": "0"}
     monkeypatch.setattr(checks, "_sysctl_from_proc", lambda key: ({key: values[key]}, set()))
     assert [item.status for item in checks.get_sysctl_report().all_items] == ["missing", "ok"]
+
+
+def test_sysctl_validates_snapshot_once_per_report(monkeypatch):
+    hd = hostdata.HostData()
+    hd.set("sysctl", {"values": {"kernel.sysrq": "0"}})
+    monkeypatch.setattr(hostdata, "CURRENT", hd)
+    monkeypatch.setattr(checks, "IN_FLATPAK", False)
+    monkeypatch.setattr(checks, "_sysctl_from_proc", lambda key: ({}, set()))
+    calls = 0
+
+    def validate(snapshot):
+        nonlocal calls
+        calls += 1
+        return hostdata._sysctl_data_ok(snapshot)
+
+    monkeypatch.setitem(hostdata._STEP_DATA_OK, "sysctl", validate)
+    assert checks.get_sysctl_report().user_supplied
+    assert calls == 1
+    hd.set("sysctl", {"values": {"kernel.sysrq": None}})
+    assert not checks.get_sysctl_report().user_supplied
+    assert calls == 2

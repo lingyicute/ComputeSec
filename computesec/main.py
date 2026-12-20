@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """应用程序入口：窗口、导航、后台检测线程。"""
 
-import copy
 import os
 import platform
 import sys
@@ -257,7 +256,7 @@ class MainWindow(Adw.ApplicationWindow):
             self._wizard.present()
             return False
         if hostdata.CURRENT.any_data:
-            existing = hostdata.HostData(copy.deepcopy(hostdata.CURRENT.payload))
+            existing = hostdata.CURRENT.copy_for_wizard()
         else:
             existing = hostdata.HostData.load()
             if not existing.fresh:

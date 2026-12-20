@@ -543,3 +543,20 @@ def test_lsblk_and_load_reject_non_finite_json_in_extra_fields(tmp_path, monkeyp
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     _write_cache(tmp_path, '{"collected_at": 1000, "boot_id": "b", "steps": {"lsblk": {"data": %s}}}' % raw)
     assert hostdata.HostData.load().payload == {}
+
+
+def test_wizard_replaces_steps_without_modifying_current_report(monkeypatch):
+    monkeypatch.setattr(hostdata, "boot_id", lambda: "first")
+    current = hostdata.HostData()
+    current.set("sysctl", {"values": {"kernel.sysrq": "0"}})
+    current.set("lsblk", {"blockdevices": []})
+    draft = current.copy_for_wizard()
+    assert draft.sysctl_values is current.sysctl_values
+    monkeypatch.setattr(hostdata, "boot_id", lambda: "second")
+    draft.set("sysctl", {"values": {"kernel.sysrq": "1"}})
+    draft.mark_done()
+    assert current.collected_boot_id == "first"
+    assert draft.collected_boot_id == "second"
+    assert current.sysctl_values == {"kernel.sysrq": "0"}
+    assert draft.sysctl_values == {"kernel.sysrq": "1"}
+    assert draft.lsblk is current.lsblk

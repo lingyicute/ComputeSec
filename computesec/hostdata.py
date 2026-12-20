@@ -383,6 +383,13 @@ class HostData:
         return lookup_sysctl_values(self.sysctl_values, key)
 
     # -- 修改 ------------------------------------------------------------
+    def copy_for_wizard(self):
+        """向导只通过 set 整步替换数据、mark_done 更新元信息，未改动的步骤只读共享。"""
+        payload = self.payload.copy()
+        if isinstance(payload.get("steps"), dict):
+            payload["steps"] = payload["steps"].copy()
+        return HostData(payload)
+
     def set(self, key, data):
         now = int(time.time())
         if not isinstance(self.payload.get("steps"), dict):

@@ -12,7 +12,7 @@ def test_release_collection_must_be_a_list(releases):
     assert kv.parse_releases_json(json.dumps({"releases": releases})) == ("", "")
 
 
-@pytest.mark.parametrize("version", ["garbage", " ", "7.3garbage", "7.3.1.2", "7.3-local", "9" * 5000 + ".1"])
+@pytest.mark.parametrize("version", ["garbage", " ", "7.3garbage", "7.3.1.2", "7.3-local", "9" * 5000 + ".1", "7.3-rc" + "9" * 5000])
 def test_invalid_upstream_version_does_not_become_known(version):
     text = json.dumps({"releases": [{"moniker": "mainline", "version": version}]})
     assert kv.parse_releases_json(text) == ("", "")
@@ -24,6 +24,7 @@ def test_invalid_upstream_version_does_not_become_known(version):
 def test_invalid_first_version_does_not_hide_valid_later_entry():
     text = json.dumps({"releases": [
         {"moniker": "mainline", "version": "garbage"},
+        {"moniker": "mainline", "version": "7.4-rc" + "9" * 5000},
         {"moniker": "mainline", "version": "7.3-rc1"},
         {"moniker": "stable", "version": "7.2.12"},
     ]})

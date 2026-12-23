@@ -146,6 +146,10 @@ jobs:
           cache-key: flatpak-builder-${{ matrix.arch }}-${{ github.sha }}
           arch: ${{ matrix.arch }}
           upload-artifact: true
+          # 默认 artifact 名是「bundle 去扩展名 + -<arch>.flatpak」，而 bundle 本身
+          # 已带 arch，默认名会拼成 ComputeSec-x86_64-x86_64.flatpak。download-artifact
+          # 会用 artifact 名建目录，目录名以 .flatpak 结尾就会被 release 的通配匹配。
+          artifact-name: ComputeSec-${{ matrix.arch }}
 
   release:
     name: 发布 Nightly
@@ -166,8 +170,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          shopt -s globstar nullglob
-          bundles=(artifacts/**/*.flatpak)
+          mapfile -d '' bundles < <(find artifacts -type f -name '*.flatpak' -print0 | sort -z)
           if (( ${#bundles[@]} == 0 )); then
             echo "未找到任何 .flatpak 构建产物，中止发布以保留现有 nightly。" >&2
             exit 1

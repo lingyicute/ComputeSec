@@ -136,3 +136,15 @@ def test_disk_check_validates_only_selected_tree_once(monkeypatch, sandbox, rc, 
     monkeypatch.setitem(hostdata._STEP_DATA_OK, "lsblk", record)
     assert checks.check_ntfs().status == "good"
     assert calls == expected
+
+
+def test_ntfs_device_with_multiple_parents_is_listed_once():
+    # fakeRAID 上的 Windows：同一个阵列及其分区会出现在每块成员盘下面。
+    array = {"name": "md126", "fstype": None, "children": [{"name": "md126p1", "fstype": "ntfs"}]}
+    payload = {"blockdevices": [
+        {"name": "sda", "fstype": "isw_raid_member", "children": [array]},
+        {"name": "sdb", "fstype": "isw_raid_member", "children": [array]},
+    ]}
+    found = checks._ntfs_from_lsblk_json(payload)
+    assert len(found) == 1
+    assert found[0].startswith("/dev/md126p1 ")

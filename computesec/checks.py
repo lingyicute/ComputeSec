@@ -1552,7 +1552,8 @@ def _ntfs_from_lsblk_json(j, *, validated=False):
             children = n.get("children") or []
             if isinstance(children, list):
                 stack.extend(reversed(children))
-    return found
+    # RAID、多路径、跨盘 LVM 设备会在每个父节点下各出现一次，只计一次。
+    return list(dict.fromkeys(found))
 
 
 def _unescape_mount_field(s):

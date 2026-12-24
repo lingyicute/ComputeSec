@@ -192,11 +192,9 @@ class MainWindow(Adw.ApplicationWindow):
         kernelver.set_current(st)
         if self.report is not None:
             self.report.kernel_support = st
-            # 内核页与仪表盘用到了它，重建这两页（其余页面与错误页不受影响）
-            for key in ("dashboard", "kernel"):
-                if key in self.built and key not in self._error_pages:
-                    self.built.discard(key)
-                    self.build_page(key)
+            # 内核页与仪表盘用到了它，这两页作废（其余页面与错误页不受影响）
+            self.built.difference_update({"dashboard", "kernel"} - self._error_pages)
+            self._build_visible_first()
         if not st.known or st.supported:
             self._pending_kernel_warning = None
         elif st.known and not st.supported and not self._kernel_warned and not self._kernel_pending:
@@ -385,6 +383,17 @@ class MainWindow(Adw.ApplicationWindow):
         self._idle_build_id = 0
         return False
 
+    def _build_visible_first(self):
+        """只立即构建当前可见的页面，其余留到空闲时增量构建。
+
+        在一个主循环回调里连续构建多页会创建大量控件，让窗口长时间无响应。
+        """
+        sel = self.listbox.get_selected_row()
+        self.build_page(sel.page_key if sel else "dashboard")
+        if self._idle_build_id:
+            GLib.source_remove(self._idle_build_id)
+        self._idle_build_id = GLib.idle_add(self._build_pending, priority=GLib.PRIORITY_LOW)
+
     def render(self, report):
         # 第一时间复位标志：即使下面的渲染代码中途抛异常，也不会锁死后续刷新
         self._refreshing = False
@@ -395,16 +404,8 @@ class MainWindow(Adw.ApplicationWindow):
             report.kernel_support = kernelver.CURRENT
         self._error_pages.clear()
         self.report = report
-        # 只构建当前可见的页面，其余留到空闲时增量构建。
-        # 一次性构建全部五页会在一个主循环回调里创建数千个控件，
-        # 导致窗口在首次绘制前长时间无响应。
-        sel = self.listbox.get_selected_row()
-        current = sel.page_key if sel else "dashboard"
         self.built = set()
-        self.build_page(current)
-        if self._idle_build_id:
-            GLib.source_remove(self._idle_build_id)
-        self._idle_build_id = GLib.idle_add(self._build_pending, priority=GLib.PRIORITY_LOW)
+        self._build_visible_first()
         scores = {"dashboard": report.overall, "hsi": report.hsi.score if report.hsi.ok else None, "kernel": report.kernel_score,
                   "hardware": report.hardware.score, "habits": report.habits.score}
         i = 0

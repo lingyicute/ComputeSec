@@ -57,7 +57,10 @@ def run(cmd, timeout=40):
     if IN_FLATPAK:
         return None, ""
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout)
+        # fwupdmgr security 可能提问（上传报告、应用修复）；提示语已被捕获、用户看不见。
+        # 继承终端的话会一直等到超时，给 EOF 则按默认的"否"继续。
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           errors="replace", timeout=timeout)
         return p.returncode, p.stdout
     except (FileNotFoundError, subprocess.TimeoutExpired, PermissionError, OSError):
         return None, ""
